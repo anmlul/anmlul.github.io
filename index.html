@@ -173,7 +173,7 @@ h1,h2,h3{color:var(--head);font-weight:500}
 .loop.act{border-color:#F5A524}
 .loop.act::before{border-bottom-color:#F5A524}
 .loop.act span{color:#F5A524}
-.token{position:absolute;left:0;top:0;width:18px;height:18px;border-radius:50%;background:var(--accent);border:3px solid #121214;box-shadow:0 0 14px rgba(229,96,62,.8);z-index:5;pointer-events:none;transition:transform .85s cubic-bezier(.65,0,.35,1),opacity .3s}
+.token{position:absolute;left:0;top:0;width:18px;height:18px;border-radius:50%;background:var(--accent);border:3px solid #121214;box-shadow:0 0 14px rgba(229,96,62,.8);z-index:5;pointer-events:none;transition:transform .7s cubic-bezier(.65,0,.35,1),opacity .3s}
 .token::after{content:'';position:absolute;inset:-7px;border-radius:50%;border:2px solid var(--accent);animation:ring 1.6s ease-out infinite}
 .token.jump{transition:none;opacity:0}
 
@@ -371,13 +371,13 @@ footer .container{display:flex;justify-content:space-between;gap:12px;flex-wrap:
           <a href="#contact" data-mail aria-label="Email"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></a>
           <a href="#contact" aria-label="Contact section"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></a>
         </div>
-        <p class="visa"><span class="pulse"></span>Stamp 1G, eligible for full-time work in Ireland</p>
+        <p class="visa"><span class="pulse"></span>Eligible for full-time work in Ireland</p>
       </aside>
 
       <div class="card ld" style="--d:.15s">
         <span class="label">Hello there!</span>
         <h1 class="h1"><span class="ln"><span>I write the spec.</span></span><span class="ln"><span>Then I <em>build the system.</em></span></span></h1>
-        <p class="bio"><strong>Business Systems Analyst in Dublin.</strong> For 4+ years I have taken CRM and business systems projects from the first requirements workshop to go-live, often as the only analyst and developer on the project, for 14+ clients in India and the US.</p>
+        <p class="bio"><strong>Business Systems Analyst in Dublin.</strong> For 5 years I have taken CRM and business systems projects from the first requirements workshop to go-live, often as the only analyst and developer on the project, for 14+ clients in India and the US.</p>
         <p class="avail"><span class="pulse"></span>Open to Business Analyst, BSA and CRM roles</p>
         <div class="cta">
           <a href="#work" class="btn btn-accent">See my work <svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg></a>
@@ -630,7 +630,7 @@ footer .container{display:flex;justify-content:space-between;gap:12px;flex-wrap:
         <a href="#contact" data-mail class="btn btn-accent">Let's talk <svg viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></svg></a>
         <a href="https://linkedin.com/in/anmol-shami" target="_blank" rel="noopener" class="btn btn-line">LinkedIn</a>
       </div>
-      <p class="stamp"><span class="pulse"></span>Stamp 1G holder, eligible for full-time employment in Ireland</p>
+      <p class="stamp"><span class="pulse"></span>Eligible for full-time employment in Ireland</p>
     </div>
   </div>
 </section>
@@ -901,14 +901,16 @@ footer .container{display:flex;justify-content:space-between;gap:12px;flex-wrap:
       { k: 'gw', s: 'Defect caught before production', g: 'fail' },
       { k: 'loopR', s: 'Sending it back to build' },
       { k: 'loopL', s: 'Sending it back to build' },
-      { k: 'build', s: 'Fixing the defect' },
+      { k: 'build', s: 'Fixing the defect', from: 'loop' },
+      { k: 'buildMid' },
       { k: 'uat', s: 'Retesting' },
       { k: 'gw', s: 'UAT passed', g: 'pass' },
       { k: 'end', s: 'Live, with SOPs and training handed over' }
     ];
-    var seqShort = seqFull.filter(function (p) { return p.k !== 'loopR' && p.k !== 'loopL'; });
+    var seqShort = seqFull.filter(function (p) { return p.k !== 'loopR' && p.k !== 'loopL' && p.k !== 'buildMid'; });
 
-    var loopY = 0, B = null, G = null, idx = 0, timer = null;
+    var TRAVEL = 700, DWELL = 1000, END_DWELL = 2600; /* TRAVEL matches the .token transition */
+    var loopY = 0, B = null, G = null, idx = 0, timer = null, running = false;
     var isDesk = function () { return window.innerWidth > 980; };
 
     var layout = function () {
@@ -932,8 +934,14 @@ footer .container{display:flex;justify-content:space-between;gap:12px;flex-wrap:
     var pointFor = function (p) {
       if (p.k === 'loopR') return { x: G.x, y: loopY };
       if (p.k === 'loopL') return { x: B.x, y: loopY };
+      if (p.k === 'buildMid') return { x: B.x, y: B.y };
       var el = node(p.k), c = center(el);
-      if (!isDesk() && el.classList.contains('task')) c.x = el.offsetLeft + el.offsetWidth - 24;
+      if (el.classList.contains('task')) {
+        /* Stop on the edge where the arrow meets the box, so the dot never covers the text */
+        if (!isDesk()) c.x = el.offsetLeft + el.offsetWidth - 24;
+        else if (p.from === 'loop') c.y = el.offsetTop + el.offsetHeight;
+        else c.x = el.offsetLeft;
+      }
       return c;
     };
     var moveTo = function (c) {
@@ -945,59 +953,81 @@ footer .container{display:flex;justify-content:space-between;gap:12px;flex-wrap:
     };
     var seq = function () { return isDesk() ? seqFull : seqShort; };
 
-    var tick = function () {
-      var s = seq();
-      if (idx >= s.length) {
-        token.classList.add('jump');
-        clearStates();
-        idx = 0;
-        moveTo(pointFor(s[0]));
-        timer = setTimeout(function () {
-          token.offsetWidth;
-          token.classList.remove('jump');
-          tick();
-        }, 600);
-        return;
-      }
-      var p = s[idx];
-      moveTo(pointFor(p));
-      wrap.querySelectorAll('.act').forEach(function (n) { n.classList.remove('act'); });
-      loop.classList.toggle('act', p.k === 'loopR' || p.k === 'loopL' || (p.k === 'build' && idx > 3));
+    /* Light a stage up once the dot has reached it */
+    var arrive = function (p) {
       var el = node(p.k);
       if (el) { el.classList.add('act', 'vis'); }
       if (p.g === 'fail') { el.classList.remove('pass'); el.classList.add('fail'); gwIn.textContent = '✕'; }
       if (p.g === 'pass') { el.classList.remove('fail'); el.classList.add('pass'); gwIn.textContent = '✓'; }
-      statusEl.textContent = p.s;
-      idx++;
-      timer = setTimeout(tick, idx === s.length ? 2600 : 1250);
+      if (p.s) statusEl.textContent = p.s;
     };
-
-    layout();
-    if (reduce) {
+    var tick = function () {
+      var s = seq();
+      if (idx >= s.length) { begin(600); return; }
+      var p = s[idx++];
+      var onLoop = p.k === 'loopR' || p.k === 'loopL';
+      wrap.querySelectorAll('.act').forEach(function (n) { n.classList.remove('act'); });
+      loop.classList.toggle('act', onLoop || p.from === 'loop' && isDesk());
+      if (onLoop) statusEl.textContent = p.s;
+      moveTo(pointFor(p));
+      timer = setTimeout(function () {
+        if (onLoop || p.k === 'buildMid') { tick(); return; }
+        arrive(p);
+        timer = setTimeout(tick, idx === s.length ? END_DWELL : DWELL);
+      }, TRAVEL);
+    };
+    /* Always run from the first stage */
+    var begin = function (delay) {
+      clearTimeout(timer);
+      token.classList.add('jump');
+      clearStates();
+      var first = seq()[0];
+      idx = 1;
+      moveTo(pointFor(first));
+      statusEl.textContent = first.s;
+      timer = setTimeout(function () {
+        token.offsetWidth;
+        token.classList.remove('jump');
+        arrive(first);
+        timer = setTimeout(tick, DWELL);
+      }, delay);
+    };
+    var finish = function () {
       var last = seqShort[seqShort.length - 1];
       moveTo(pointFor(last));
       node('end').classList.add('act');
       statusEl.textContent = last.s;
+    };
+
+    layout();
+    if (reduce) {
+      finish();
     } else {
       token.classList.add('jump');
       moveTo(pointFor(seq()[0]));
-      setTimeout(function () { token.classList.remove('jump'); tick(); }, 1300);
+      if ('IntersectionObserver' in window) {
+        /* Start when the diagram is on screen, stop when it leaves */
+        new IntersectionObserver(function (entries) {
+          var e = entries[entries.length - 1];
+          if (!running && e.intersectionRatio >= .35) { running = true; begin(500); }
+          else if (running && !e.isIntersecting) { running = false; clearTimeout(timer); }
+        }, { threshold: [0, .35] }).observe(wrap);
+      } else { running = true; begin(1300); }
     }
 
-    var rt = null;
+    /* Width only: phones fire resize when the address bar hides during scrolling */
+    var rt = null, lastW = window.innerWidth;
     window.addEventListener('resize', function () {
+      if (window.innerWidth === lastW) return;
+      lastW = window.innerWidth;
       clearTimeout(rt);
       rt = setTimeout(function () {
         layout();
-        clearTimeout(timer);
-        token.classList.add('jump');
-        clearStates();
-        idx = 0;
-        moveTo(pointFor(seq()[0]));
-        if (!reduce) timer = setTimeout(function () { token.classList.remove('jump'); tick(); }, 400);
+        if (reduce) finish();
+        else if (running) begin(400);
       }, 200);
     });
-    window.addEventListener('load', function () { layout(); });
+    window.addEventListener('load', function () { layout(); if (reduce) finish(); });
   } catch (err) {}
 })();
 </script>
